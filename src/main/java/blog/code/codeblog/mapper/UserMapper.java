@@ -6,6 +6,7 @@ import blog.code.codeblog.dto.user.UpdateUserRequestDTO;
 import blog.code.codeblog.dto.user.UpdateUserResponseDTO;
 import blog.code.codeblog.dto.user.UserFollowDTO;
 import blog.code.codeblog.dto.user.UserResponseDTO;
+import blog.code.codeblog.enums.UserRoles;
 import blog.code.codeblog.model.User;
 import lombok.experimental.UtilityClass;
 
@@ -86,6 +87,6 @@ public class UserMapper {
                 .build();
     }
     public User toUserEntity(CreateUserCommand command) {
-        return new User(command.getName(), command.getEmail(), command.getCredential());
+        return new User(command.getName(), command.getEmail(), command.getCredential(), UserRoles.COSTUMER);
     }
 }

@@ -1,5 +1,6 @@
 package blog.code.codeblog.service;
 
+import blog.code.codeblog.command.post.AdminDeletePostCommand;
 import blog.code.codeblog.command.post.CreatePostCommand;
 import blog.code.codeblog.command.post.DeletePostCommand;
 import blog.code.codeblog.command.post.DeletePostImageCommand;
@@ -295,6 +296,39 @@ class PostServiceTest {
         assertEquals("User not authorized for this action", exception.getMessage());
         verify(postRepository).findById(postId);
         verify(postRepository, never()).deleteById(postId);
+    }
+
+    @Test
+    @DisplayName("Should let an admin delete a post owned by another user")
+    void deletePostAsAdminShouldDeleteOtherUsersPost() {
+        UUID postId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        User owner = new User();
+        owner.setId(UUID.randomUUID());
+        Post post = new Post();
+        post.setId(postId);
+        post.setUser(owner);
+        AdminDeletePostCommand command = AdminDeletePostCommand.builder().postId(postId).adminId(adminId).build();
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+
+        assertDoesNotThrow(() -> postService.deletePostAsAdmin(command));
+
+        verify(postRepository).deleteById(postId);
+        assertSearchIndexEvent(postId, SearchIndexAction.DELETE);
+    }
+
+    @Test
+    @DisplayName("Should throw EntityNotFoundException when admin deletes a post that does not exist")
+    void deletePostAsAdminNotFoundShouldThrow() {
+        UUID postId = UUID.randomUUID();
+        AdminDeletePostCommand command = AdminDeletePostCommand.builder().postId(postId).adminId(UUID.randomUUID()).build();
+        when(postRepository.findById(postId)).thenReturn(Optional.empty());
+
+        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, () -> postService.deletePostAsAdmin(command));
+
+        assertEquals("Post not found", exception.getMessage());
+        verify(postRepository, never()).deleteById(any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test

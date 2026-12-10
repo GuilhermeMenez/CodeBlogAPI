@@ -13,6 +13,7 @@ public interface PostServiceInterface {
     PostResponseDTO findById(UUID id);
      String createPost(CreatePostCommand postCommand);
     void deletePost(DeletePostCommand deletePostCommand);
+    void deletePostAsAdmin(AdminDeletePostCommand command);
     PageResponseDTO<PostResponseDTO> getAllUserPosts(GetAllUserPostsCommand command);
     PostResponseDTO updatePost(PutPostCommand putPostCommand);
     PageResponseDTO<CommentResponseDTO> getPostComments(GetPostCommentsCommand command);

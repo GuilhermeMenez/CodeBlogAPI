@@ -49,6 +49,8 @@ public class User implements UserDetails {
 
     private String name;
 
+    // Gravado como texto ('ADMIN' / 'COSTUMER') para que administradores possam ser criados via SQL.
+    @Enumerated(EnumType.STRING)
     private UserRoles role;
 
     @Column(name = "url_profile_pic")

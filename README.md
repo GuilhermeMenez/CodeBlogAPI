@@ -306,6 +306,11 @@ A aplicação estará disponível em: `http://localhost:8080`
 | POST | `/image/upload` | Upload de imagem |
 | DELETE | `/image/delete` | Deletar imagem |
 
+### 🛡️ Administração (requer role `ADMIN`)
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| DELETE | `/admin/posts/{id}` | Remover o post de qualquer usuário (moderação) |
+
 > Observação: os endpoints acima refletem os `@RequestMapping`/`@GetMapping`/`@PostMapping` reais dos controllers atuais. Em alguns pontos, o projeto usa nomes com typos históricos, como `AutheticationController` e `execptions/`.
 
 ---
@@ -320,6 +325,19 @@ A aplicação estará disponível em: `http://localhost:8080`
 ✅ **Senhas Criptografadas**: BCrypt via Spring Security  
 ✅ **CORS**: Configurado para ambientes de desenvolvimento e produção  
 ✅ **Global Exception Handler**: Mensagens de erro seguras e consistentes
+
+### Usuário administrador
+Não há endpoint para criar administradores: a role `ADMIN` só é atribuída direto no banco, com o script [`scripts/create-admin.sql`](scripts/create-admin.sql):
+
+```bash
+psql -h localhost -p 5433 -U codeblog_user -d codeblog \
+  -v admin_name='Administrador' \
+  -v admin_login='admin@codeblog.dev' \
+  -v admin_password='uma-senha-forte' \
+  -f scripts/create-admin.sql
+```
+
+O script cria o usuário com senha BCrypt (via `pgcrypto`) e `role = 'ADMIN'`; se o login já existir, apenas o promove. O admin faz login normalmente em `POST /auth/login` (flow `PASSWORD`). Como o `SecurityFilter` recarrega o usuário do banco a cada requisição, promover ou rebaixar alguém tem efeito imediato, sem precisar de um novo token. Para rebaixar: `UPDATE tb_user SET role = 'COSTUMER' WHERE login = '...';`.
 
 ### Versões Seguras Override
 ```text
