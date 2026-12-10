@@ -13,6 +13,7 @@ import blog.code.codeblog.enums.SearchIndexAction;
 import blog.code.codeblog.enums.UserRoles;
 import blog.code.codeblog.mapper.PageMapper;
 import blog.code.codeblog.mapper.UserMapper;
+import blog.code.codeblog.messaging.event.ImageDeletionEvent;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
 import blog.code.codeblog.messaging.event.ImageUploadEvent;
 import blog.code.codeblog.messaging.event.SearchIndexEvent;
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -227,11 +229,13 @@ public class UserService implements UserServiceInterface {
      * Remove o usuário e tudo que referencia ele. As FKs de tb_post, tb_comment e
      * tb_user_follow não têm cascade, então a ordem importa: posts (que levam junto
      * os comentários e imagens deles), comentários do usuário em posts de terceiros,
-     * follows, notificações e, por fim, o usuário.
+     * follows, notificações e, por fim, o usuário. Depois do commit, a foto de perfil
+     * e as imagens dos posts são removidas do Cloudinary (de forma assíncrona).
      */
     private void purgeUser(User user) {
         UUID userId = user.getId();
         List<Post> posts = postRepository.findAllByUser_Id(userId);
+        List<String> imageIds = collectImageIds(user, posts);
         postRepository.deleteAll(posts);
         int comments = commentRepository.deleteAllByUserId(userId);
         int follows = userFollowRepository.deleteAllInvolvingUser(userId);
@@ -239,8 +243,20 @@ public class UserService implements UserServiceInterface {
         userRepository.delete(user);
         // O índice de busca remove também os posts do autor ao processar a exclusão do usuário.
         publishSearchIndex(SearchEntityType.USER, userId, SearchIndexAction.DELETE, false);
-        log.info("[purgeUser] Removed user {} with {} posts, {} comments elsewhere, {} follows, {} notifications",
-                userId, posts.size(), comments, follows, notifications);
+        imageIds.forEach(publicId -> eventPublisher.publishEvent(ImageDeletionEvent.of(publicId)));
+        log.info("[purgeUser] Removed user {} with {} posts, {} comments elsewhere, {} follows, {} notifications, {} images queued for deletion",
+                userId, posts.size(), comments, follows, notifications, imageIds.size());
+    }
+
+    private List<String> collectImageIds(User user, List<Post> posts) {
+        List<String> imageIds = new ArrayList<>();
+        if (user.getProfilePicId() != null && !user.getProfilePicId().isBlank()) {
+            imageIds.add(user.getProfilePicId());
+        }
+        posts.stream()
+                .filter(post -> post.getImages() != null)
+                .forEach(post -> imageIds.addAll(post.getImages().keySet()));
+        return imageIds;
     }
 
     private void publishSearchIndex(SearchEntityType type, UUID id, SearchIndexAction action, boolean reindexAuthorPosts) {

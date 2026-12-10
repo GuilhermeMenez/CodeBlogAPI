@@ -2,6 +2,7 @@ package blog.code.codeblog.integration;
 
 import blog.code.codeblog.enums.UserRoles;
 import blog.code.codeblog.integration.support.RedisContainerSupport;
+import blog.code.codeblog.messaging.event.ImageDeletionEvent;
 import blog.code.codeblog.model.Comment;
 import blog.code.codeblog.model.Notification;
 import blog.code.codeblog.model.Post;
@@ -20,8 +21,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.mockito.ArgumentCaptor;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
@@ -29,11 +33,18 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,6 +71,9 @@ class UserDeletionIntegrationTest extends RedisContainerSupport {
     @Autowired private UserFollowRepository userFollowRepository;
     @Autowired private NotificationRepository notificationRepository;
 
+    /** Captura o que seria enviado ao RabbitMQ (as filas não sobem no perfil de teste). */
+    @MockitoBean private RabbitTemplate rabbitTemplate;
+
     private final List<UUID> users = new ArrayList<>();
     private final List<UUID> posts = new ArrayList<>();
     private final List<UUID> comments = new ArrayList<>();
@@ -77,6 +91,8 @@ class UserDeletionIntegrationTest extends RedisContainerSupport {
     void setUp() {
         admin = user(UserRoles.ADMIN);
         target = user(UserRoles.COSTUMER);
+        target.setProfilePicId("profile_pics/" + UUID.randomUUID());
+        target = userRepository.saveAndFlush(target);
         bystander = user(UserRoles.COSTUMER);
 
         targetPost = post(target);
@@ -118,6 +134,44 @@ class UserDeletionIntegrationTest extends RedisContainerSupport {
                 .andExpect(status().isNoContent());
 
         assertTargetPurged();
+    }
+
+    @Test
+    @DisplayName("Deleting a user should queue their profile picture and post images, and nobody else's, for Cloudinary removal")
+    void userDeletionQueuesOnlyTheirImages() throws Exception {
+        mockMvc.perform(delete("/admin/users/{id}", target.getId()).header("Authorization", tokenFor(admin)))
+                .andExpect(status().isNoContent());
+
+        Set<String> expected = new java.util.HashSet<>(targetPost.getImages().keySet());
+        expected.add(target.getProfilePicId());
+        assertEquals(expected, publishedImageDeletions());
+    }
+
+    @Test
+    @DisplayName("Admin deleting a post should queue its images for Cloudinary removal")
+    void adminPostDeletionQueuesImages() throws Exception {
+        mockMvc.perform(delete("/admin/posts/{id}", targetPost.getId()).header("Authorization", tokenFor(admin)))
+                .andExpect(status().isNoContent());
+
+        assertFalse(postRepository.existsById(targetPost.getId()));
+        assertEquals(targetPost.getImages().keySet(), publishedImageDeletions());
+    }
+
+    @Test
+    @DisplayName("Nothing should be removed from Cloudinary when the deletion is refused")
+    void refusedDeletionQueuesNothing() throws Exception {
+        mockMvc.perform(delete("/admin/users/{id}", target.getId()).header("Authorization", tokenFor(bystander)))
+                .andExpect(status().isForbidden());
+
+        assertEquals(Set.of(), publishedImageDeletions());
+    }
+
+    private Set<String> publishedImageDeletions() {
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(rabbitTemplate, atLeast(0)).convertAndSend(anyString(), eq("image.delete"), captor.capture());
+        return captor.getAllValues().stream()
+                .map(e -> ((ImageDeletionEvent) e).getPublicId())
+                .collect(Collectors.toSet());
     }
 
     @Test

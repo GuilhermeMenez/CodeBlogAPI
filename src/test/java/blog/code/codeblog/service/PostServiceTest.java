@@ -12,6 +12,7 @@ import blog.code.codeblog.dto.post.PostResponseDTO;
 import blog.code.codeblog.enums.FlowImageFlag;
 import blog.code.codeblog.enums.SearchEntityType;
 import blog.code.codeblog.enums.SearchIndexAction;
+import blog.code.codeblog.messaging.event.ImageDeletionEvent;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
 import blog.code.codeblog.messaging.event.ImageUploadEvent;
 import blog.code.codeblog.messaging.event.SearchIndexEvent;
@@ -315,6 +316,29 @@ class PostServiceTest {
 
         verify(postRepository).deleteById(postId);
         assertSearchIndexEvent(postId, SearchIndexAction.DELETE);
+    }
+
+    @Test
+    @DisplayName("Should queue every image of a deleted post for removal from Cloudinary")
+    void deletePostShouldQueueImageDeletion() {
+        UUID postId = UUID.randomUUID();
+        User owner = new User();
+        owner.setId(UUID.randomUUID());
+        Post post = new Post();
+        post.setId(postId);
+        post.setUser(owner);
+        post.setImages(new HashMap<>(Map.of("post_pics/a", "https://x/a.png", "post_pics/b", "https://x/b.png")));
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+
+        postService.deletePostAsAdmin(AdminDeletePostCommand.builder().postId(postId).adminId(UUID.randomUUID()).build());
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, times(3)).publishEvent(captor.capture());
+        Set<String> deleted = captor.getAllValues().stream()
+                .filter(ImageDeletionEvent.class::isInstance)
+                .map(e -> ((ImageDeletionEvent) e).getPublicId())
+                .collect(java.util.stream.Collectors.toSet());
+        assertEquals(Set.of("post_pics/a", "post_pics/b"), deleted);
     }
 
     @Test

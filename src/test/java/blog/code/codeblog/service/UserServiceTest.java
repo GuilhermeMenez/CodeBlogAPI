@@ -7,6 +7,7 @@ import blog.code.codeblog.enums.FlowImageFlag;
 import blog.code.codeblog.enums.SearchEntityType;
 import blog.code.codeblog.enums.SearchIndexAction;
 import blog.code.codeblog.enums.UserRoles;
+import blog.code.codeblog.messaging.event.ImageDeletionEvent;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
 import blog.code.codeblog.messaging.event.ImageUploadEvent;
 import blog.code.codeblog.messaging.event.SearchIndexEvent;
@@ -365,6 +366,30 @@ class UserServiceTest {
 
         verifyUserPurged(user, posts);
         assertSearchIndexEvent(id, SearchIndexAction.DELETE, false);
+    }
+
+    @Test
+    @DisplayName("Deleting a user should queue the profile picture and post images for removal from Cloudinary")
+    void deleteUserQueuesImageDeletion() {
+        UUID id = UUID.randomUUID();
+        User user = new User("Alvo", "alvo@test.com", "x", UserRoles.COSTUMER);
+        user.setId(id);
+        user.setProfilePicId("profile_pics/me");
+        Post post = new Post();
+        post.setImages(new java.util.HashMap<>(java.util.Map.of("post_pics/a", "https://x/a.png")));
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(postRepository.findAllByUser_Id(id)).thenReturn(List.of(post));
+
+        userService.deleteUser(DeleteUserCommand.builder().userId(id).build());
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, times(3)).publishEvent(captor.capture());
+        List<String> deleted = captor.getAllValues().stream()
+                .filter(ImageDeletionEvent.class::isInstance)
+                .map(e -> ((ImageDeletionEvent) e).getPublicId())
+                .sorted()
+                .toList();
+        assertEquals(List.of("post_pics/a", "profile_pics/me"), deleted);
     }
 
     @Test

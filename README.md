@@ -312,7 +312,7 @@ A aplicação estará disponível em: `http://localhost:8080`
 | DELETE | `/admin/posts/{id}` | Remover o post de qualquer usuário (moderação) |
 | DELETE | `/admin/users/{id}` | Remover a conta de um usuário e todo o conteúdo dele (moderação) |
 
-> Ao remover um usuário (pelo próprio usuário em `DELETE /user` ou por um admin), são apagados junto os posts dele (com comentários e imagens), os comentários dele em posts de terceiros, os follows em ambas as direções e as notificações. Contas `ADMIN` não podem ser removidas pela API, nem pelo próprio admin: isso é feito direto no banco.
+> Ao remover um usuário (pelo próprio usuário em `DELETE /user` ou por um admin), são apagados junto os posts dele (com comentários e imagens), os comentários dele em posts de terceiros, os follows em ambas as direções e as notificações. A foto de perfil e as imagens dos posts são removidas do Cloudinary de forma assíncrona (fila `image.delete.queue`, com DLQ), só depois que a exclusão no banco é confirmada; o mesmo vale para as imagens de um post apagado. Contas `ADMIN` não podem ser removidas pela API, nem pelo próprio admin: isso é feito direto no banco.
 
 > Observação: os endpoints acima refletem os `@RequestMapping`/`@GetMapping`/`@PostMapping` reais dos controllers atuais. Em alguns pontos, o projeto usa nomes com typos históricos, como `AutheticationController` e `execptions/`.
 

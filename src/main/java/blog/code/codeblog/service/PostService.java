@@ -11,6 +11,7 @@ import blog.code.codeblog.dto.post.PostResponseDTO;
 import blog.code.codeblog.enums.FlowImageFlag;
 import blog.code.codeblog.enums.SearchEntityType;
 import blog.code.codeblog.enums.SearchIndexAction;
+import blog.code.codeblog.messaging.event.ImageDeletionEvent;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
 import blog.code.codeblog.messaging.event.ImageUploadEvent;
 import blog.code.codeblog.messaging.event.SearchIndexEvent;
@@ -134,6 +135,7 @@ public class PostService implements PostServiceInterface {
     }
 
     @Override
+    @Transactional
     @Caching(evict = {
             @CacheEvict(value = POST_CACHE, key = "#deletePostCommand.postId"),
             @CacheEvict(value = USER_POSTS_CACHE, allEntries = true),
@@ -147,6 +149,7 @@ public class PostService implements PostServiceInterface {
     }
 
     @Override
+    @Transactional
     @Caching(evict = {
             @CacheEvict(value = POST_CACHE, key = "#command.postId"),
             @CacheEvict(value = USER_POSTS_CACHE, allEntries = true),
@@ -165,8 +168,10 @@ public class PostService implements PostServiceInterface {
     }
 
     private void removePost(Post post) {
+        List<String> imageIds = post.getImages() != null ? List.copyOf(post.getImages().keySet()) : List.of();
         postRepository.deleteById(post.getId());
         publishSearchIndex(SearchEntityType.POST, post.getId(), SearchIndexAction.DELETE, false);
+        imageIds.forEach(publicId -> eventPublisher.publishEvent(ImageDeletionEvent.of(publicId)));
     }
 
     @Override
