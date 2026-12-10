@@ -6,14 +6,19 @@ import blog.code.codeblog.enums.AuthFlow;
 import blog.code.codeblog.enums.FlowImageFlag;
 import blog.code.codeblog.enums.SearchEntityType;
 import blog.code.codeblog.enums.SearchIndexAction;
+import blog.code.codeblog.enums.UserRoles;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
 import blog.code.codeblog.messaging.event.ImageUploadEvent;
 import blog.code.codeblog.messaging.event.SearchIndexEvent;
 import blog.code.codeblog.messaging.event.UserFollowedEvent;
 import blog.code.codeblog.messaging.publisher.CloudinaryUploadPublisher;
 import blog.code.codeblog.messaging.publisher.UserFollowPublisher;
+import blog.code.codeblog.model.Post;
 import blog.code.codeblog.model.User;
 import blog.code.codeblog.model.UserFollow;
+import blog.code.codeblog.repository.CommentRepository;
+import blog.code.codeblog.repository.NotificationRepository;
+import blog.code.codeblog.repository.PostRepository;
 import blog.code.codeblog.repository.UserFollowRepository;
 import blog.code.codeblog.repository.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -30,6 +35,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
@@ -44,6 +50,12 @@ class UserServiceTest {
     private UserRepository userRepository;
     @Mock
     private UserFollowRepository userFollowRepository;
+    @Mock
+    private PostRepository postRepository;
+    @Mock
+    private CommentRepository commentRepository;
+    @Mock
+    private NotificationRepository notificationRepository;
     @Mock
     private PasswordEncoder bCryptPasswordEncoder;
     @Mock
@@ -315,11 +327,15 @@ class UserServiceTest {
     void deleteUserSuccess() {
         UUID id = UUID.randomUUID();
         DeleteUserCommand command = DeleteUserCommand.builder().userId(id).build();
-        when(userRepository.existsById(id)).thenReturn(true);
-        doNothing().when(userRepository).deleteById(id);
+        User user = new User();
+        user.setId(id);
+        List<Post> posts = List.of(new Post());
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(postRepository.findAllByUser_Id(id)).thenReturn(posts);
+
         userService.deleteUser(command);
-        verify(userRepository).existsById(id);
-        verify(userRepository).deleteById(id);
+
+        verifyUserPurged(user, posts);
         assertSearchIndexEvent(id, SearchIndexAction.DELETE, false);
     }
 
@@ -328,11 +344,63 @@ class UserServiceTest {
     void deleteUserNotFound() {
         UUID id = UUID.randomUUID();
         DeleteUserCommand command = DeleteUserCommand.builder().userId(id).build();
-        when(userRepository.existsById(id)).thenReturn(false);
+        when(userRepository.findById(id)).thenReturn(Optional.empty());
         EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, () -> userService.deleteUser(command));
         assertEquals("User not found with id: " + id, exception.getMessage());
-        verify(userRepository).existsById(id);
-        verify(userRepository, never()).deleteById(any());
+        verify(userRepository, never()).delete(any(User.class));
+        verifyNoInteractions(postRepository, commentRepository, notificationRepository);
+    }
+
+    @Test
+    @DisplayName("Admin should delete a regular user and all of their data")
+    void deleteUserAsAdminSuccess() {
+        UUID id = UUID.randomUUID();
+        User user = new User("Alvo", "alvo@test.com", "x", UserRoles.COSTUMER);
+        user.setId(id);
+        List<Post> posts = List.of(new Post(), new Post());
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(postRepository.findAllByUser_Id(id)).thenReturn(posts);
+
+        userService.deleteUserAsAdmin(AdminDeleteUserCommand.builder().userId(id).adminId(UUID.randomUUID()).build());
+
+        verifyUserPurged(user, posts);
+        assertSearchIndexEvent(id, SearchIndexAction.DELETE, false);
+    }
+
+    @Test
+    @DisplayName("Admin should not be able to delete an admin account")
+    void deleteUserAsAdminRefusesAdmins() {
+        UUID id = UUID.randomUUID();
+        User otherAdmin = new User("Outro admin", "admin2@test.com", "x", UserRoles.ADMIN);
+        otherAdmin.setId(id);
+        when(userRepository.findById(id)).thenReturn(Optional.of(otherAdmin));
+
+        assertThrows(AccessDeniedException.class, () -> userService.deleteUserAsAdmin(
+                AdminDeleteUserCommand.builder().userId(id).adminId(UUID.randomUUID()).build()));
+
+        verify(userRepository, never()).delete(any(User.class));
+        verifyNoInteractions(postRepository, commentRepository, notificationRepository, eventPublisher);
+    }
+
+    @Test
+    @DisplayName("Admin should get EntityNotFoundException when the user does not exist")
+    void deleteUserAsAdminNotFound() {
+        UUID id = UUID.randomUUID();
+        when(userRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> userService.deleteUserAsAdmin(
+                AdminDeleteUserCommand.builder().userId(id).adminId(UUID.randomUUID()).build()));
+
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    private void verifyUserPurged(User user, List<Post> posts) {
+        var inOrder = inOrder(postRepository, commentRepository, userFollowRepository, notificationRepository, userRepository);
+        inOrder.verify(postRepository).deleteAll(posts);
+        inOrder.verify(commentRepository).deleteAllByUserId(user.getId());
+        inOrder.verify(userFollowRepository).deleteAllInvolvingUser(user.getId());
+        inOrder.verify(notificationRepository).deleteAllInvolvingUser(user.getId());
+        inOrder.verify(userRepository).delete(user);
     }
 
     @Test

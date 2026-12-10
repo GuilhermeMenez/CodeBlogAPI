@@ -1,6 +1,7 @@
 package blog.code.codeblog.controller;
 
 import blog.code.codeblog.facade.PostFacade;
+import blog.code.codeblog.facade.UserFacade;
 import blog.code.codeblog.service.provider.UserProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,8 @@ public class AdminController {
     @Autowired
     PostFacade postFacade;
     @Autowired
+    UserFacade userFacade;
+    @Autowired
     UserProvider userProvider;
 
     @DeleteMapping("/posts/{id}")
@@ -28,5 +31,12 @@ public class AdminController {
     public void deletePost(@PathVariable("id") UUID postId) {
         log.info("Admin delete post request received: {}", postId);
         postFacade.deletePostAsAdmin(postId, userProvider.getCurrentUser());
+    }
+
+    @DeleteMapping("/users/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUser(@PathVariable("id") UUID userId) {
+        log.info("Admin delete user request received: {}", userId);
+        userFacade.deleteUserAsAdmin(userId, userProvider.getCurrentUser());
     }
 }

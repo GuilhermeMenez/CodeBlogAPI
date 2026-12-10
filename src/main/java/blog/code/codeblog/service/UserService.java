@@ -10,6 +10,7 @@ import blog.code.codeblog.enums.AuthFlow;
 import blog.code.codeblog.enums.FlowImageFlag;
 import blog.code.codeblog.enums.SearchEntityType;
 import blog.code.codeblog.enums.SearchIndexAction;
+import blog.code.codeblog.enums.UserRoles;
 import blog.code.codeblog.mapper.PageMapper;
 import blog.code.codeblog.mapper.UserMapper;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
@@ -18,8 +19,12 @@ import blog.code.codeblog.messaging.event.SearchIndexEvent;
 import blog.code.codeblog.messaging.event.UserFollowedEvent;
 import blog.code.codeblog.messaging.publisher.CloudinaryUploadPublisher;
 import blog.code.codeblog.messaging.publisher.UserFollowPublisher;
+import blog.code.codeblog.model.Post;
 import blog.code.codeblog.model.User;
 import blog.code.codeblog.model.UserFollow;
+import blog.code.codeblog.repository.CommentRepository;
+import blog.code.codeblog.repository.NotificationRepository;
+import blog.code.codeblog.repository.PostRepository;
 import blog.code.codeblog.repository.UserFollowRepository;
 import blog.code.codeblog.repository.UserRepository;
 import blog.code.codeblog.service.interfaces.UserServiceInterface;
@@ -41,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -54,6 +60,15 @@ public class UserService implements UserServiceInterface {
 
     @Autowired
     UserFollowRepository userFollowRepository;
+
+    @Autowired
+    PostRepository postRepository;
+
+    @Autowired
+    CommentRepository commentRepository;
+
+    @Autowired
+    NotificationRepository notificationRepository;
 
     @Autowired
     PasswordEncoder bCryptPasswordEncoder;
@@ -166,17 +181,66 @@ public class UserService implements UserServiceInterface {
     @Caching(evict = {
             @CacheEvict(value = USER_CACHE, key = "#command.userId"),
             @CacheEvict(value = FOLLOWERS_CACHE, allEntries = true),
-            @CacheEvict(value = FOLLOWING_CACHE, allEntries = true)
+            @CacheEvict(value = FOLLOWING_CACHE, allEntries = true),
+            @CacheEvict(value = POST_CACHE, allEntries = true),
+            @CacheEvict(value = USER_POSTS_CACHE, allEntries = true),
+            @CacheEvict(value = POST_COMMENTS_CACHE, allEntries = true),
+            @CacheEvict(value = FEED_CACHE, allEntries = true)
     })
     public void deleteUser(DeleteUserCommand command) {
         log.info("[deleteUser] Attempting to delete user with id: {}", command.getUserId());
-        if (!userRepository.existsById(command.getUserId())) {
+        User user = userRepository.findById(command.getUserId()).orElseThrow(() -> {
             log.warn("[deleteUser] User not found for deletion. id: {}", command.getUserId());
-            throw new EntityNotFoundException("User not found with id: " + command.getUserId());
-        }
-        userRepository.deleteById(command.getUserId());
-        publishSearchIndex(SearchEntityType.USER, command.getUserId(), SearchIndexAction.DELETE, false);
+            return new EntityNotFoundException("User not found with id: " + command.getUserId());
+        });
+        purgeUser(user);
         log.info("[deleteUser] User deleted successfully. id: {}", command.getUserId());
+    }
+
+    @Override
+    @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = USER_CACHE, key = "#command.userId"),
+            @CacheEvict(value = FOLLOWERS_CACHE, allEntries = true),
+            @CacheEvict(value = FOLLOWING_CACHE, allEntries = true),
+            @CacheEvict(value = POST_CACHE, allEntries = true),
+            @CacheEvict(value = USER_POSTS_CACHE, allEntries = true),
+            @CacheEvict(value = POST_COMMENTS_CACHE, allEntries = true),
+            @CacheEvict(value = FEED_CACHE, allEntries = true)
+    })
+    public void deleteUserAsAdmin(AdminDeleteUserCommand command) {
+        log.info("[deleteUserAsAdmin] Admin attempting to delete user. userId: {}, adminId: {}", command.getUserId(), command.getAdminId());
+        User user = userRepository.findById(command.getUserId()).orElseThrow(() -> {
+            log.warn("[deleteUserAsAdmin] User not found. id: {}", command.getUserId());
+            return new EntityNotFoundException("User not found with id: " + command.getUserId());
+        });
+        // Administradores só são criados/removidos direto no banco (inclusive o próprio admin).
+        if (user.getRole() == UserRoles.ADMIN) {
+            log.warn("[deleteUserAsAdmin] Refusing to delete an admin account. userId: {}, adminId: {}", command.getUserId(), command.getAdminId());
+            throw new AccessDeniedException("Admin accounts cannot be deleted through the API");
+        }
+        purgeUser(user);
+        log.warn("[deleteUserAsAdmin] User deleted by admin. userId: {}, adminId: {}", command.getUserId(), command.getAdminId());
+    }
+
+    /**
+     * Remove o usuário e tudo que referencia ele. As FKs de tb_post, tb_comment e
+     * tb_user_follow não têm cascade, então a ordem importa: posts (que levam junto
+     * os comentários e imagens deles), comentários do usuário em posts de terceiros,
+     * follows, notificações e, por fim, o usuário.
+     */
+    private void purgeUser(User user) {
+        UUID userId = user.getId();
+        List<Post> posts = postRepository.findAllByUser_Id(userId);
+        postRepository.deleteAll(posts);
+        int comments = commentRepository.deleteAllByUserId(userId);
+        int follows = userFollowRepository.deleteAllInvolvingUser(userId);
+        int notifications = notificationRepository.deleteAllInvolvingUser(userId);
+        userRepository.delete(user);
+        // O índice de busca remove também os posts do autor ao processar a exclusão do usuário.
+        publishSearchIndex(SearchEntityType.USER, userId, SearchIndexAction.DELETE, false);
+        log.info("[purgeUser] Removed user {} with {} posts, {} comments elsewhere, {} follows, {} notifications",
+                userId, posts.size(), comments, follows, notifications);
     }
 
     private void publishSearchIndex(SearchEntityType type, UUID id, SearchIndexAction action, boolean reindexAuthorPosts) {

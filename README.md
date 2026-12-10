@@ -310,6 +310,9 @@ A aplicação estará disponível em: `http://localhost:8080`
 | Método | Endpoint | Descrição |
 |--------|----------|-----------|
 | DELETE | `/admin/posts/{id}` | Remover o post de qualquer usuário (moderação) |
+| DELETE | `/admin/users/{id}` | Remover a conta de um usuário e todo o conteúdo dele (moderação) |
+
+> Ao remover um usuário (pelo próprio usuário em `DELETE /user` ou por um admin), são apagados junto os posts dele (com comentários e imagens), os comentários dele em posts de terceiros, os follows em ambas as direções e as notificações. Contas `ADMIN` não podem ser removidas pela API, nem pelo próprio admin: isso é feito direto no banco.
 
 > Observação: os endpoints acima refletem os `@RequestMapping`/`@GetMapping`/`@PostMapping` reais dos controllers atuais. Em alguns pontos, o projeto usa nomes com typos históricos, como `AutheticationController` e `execptions/`.
 

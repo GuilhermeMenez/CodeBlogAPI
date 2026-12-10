@@ -30,6 +30,13 @@ public class UserMapper {
                 .build();
     }
 
+    public AdminDeleteUserCommand toAdminDeleteUserCommand(UUID userId, User admin) {
+        return AdminDeleteUserCommand.builder()
+                .userId(userId)
+                .adminId(admin.getId())
+                .build();
+    }
+
     public FollowCommand toFollowCommand(FollowUnfollowRequestDTO request, User currentUser) {
         return FollowCommand.builder()
                 .followerId(currentUser.getId())

@@ -33,6 +33,10 @@ public class UserFacade {
         userService.deleteUser(UserMapper.toDeleteUserCommand(currentUser));
     }
 
+    public void deleteUserAsAdmin(UUID userId, User admin) {
+        userService.deleteUserAsAdmin(UserMapper.toAdminDeleteUserCommand(userId, admin));
+    }
+
     public void follow(FollowUnfollowRequestDTO request, User currentUser) {
         userService.follow(UserMapper.toFollowCommand(request, currentUser));
     }
