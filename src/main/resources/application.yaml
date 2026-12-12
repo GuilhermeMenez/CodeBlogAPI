@@ -18,14 +18,17 @@ app:
       follow: user.follow.notification.queue
       image-upload: image.upload.queue
       search-index: search.index.queue
+      image-delete: image.delete.queue
     dlq:
       follow: user.follow.notification.dlq
       image-upload: image.upload.dlq
       search-index: search.index.dlq
+      image-delete: image.delete.dlq
     routing-key:
       follow: user.followed
       image-upload: image.upload
       search-index: search.index
+      image-delete: image.delete
   search:
     bootstrap-reindex: true
     reindex-batch-size: 500

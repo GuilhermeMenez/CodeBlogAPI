@@ -21,4 +21,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @Query("UPDATE Notification n SET n.read = true WHERE n.followedId = :followedId AND n.read = false")
     int markAllAsReadByFollowedId(@Param("followedId") UUID followedId);
 
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Notification n WHERE n.followedId = :userId OR n.followId = :userId")
+    int deleteAllInvolvingUser(@Param("userId") UUID userId);
+
 }

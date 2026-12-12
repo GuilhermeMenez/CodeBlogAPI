@@ -32,6 +32,9 @@ public class RabbitMQConfig {
     @Value("${app.rabbitmq.routing-key.search-index}")
     private String searchIndexRoutingKey;
 
+    @Value("${app.rabbitmq.routing-key.image-delete}")
+    private String imageDeleteRoutingKey;
+
 
     @Value("${app.rabbitmq.queue.follow}")
     private String followQueue;
@@ -42,6 +45,9 @@ public class RabbitMQConfig {
     @Value("${app.rabbitmq.queue.search-index}")
     private String searchIndexQueue;
 
+    @Value("${app.rabbitmq.queue.image-delete}")
+    private String imageDeleteQueue;
+
 
     @Value("${app.rabbitmq.dlq.follow}")
     private String followDlq;
@@ -51,6 +57,9 @@ public class RabbitMQConfig {
 
     @Value("${app.rabbitmq.dlq.search-index}")
     private String searchIndexDlq;
+
+    @Value("${app.rabbitmq.dlq.image-delete}")
+    private String imageDeleteDlq;
 
     @Bean
     public TopicExchange userEventsExchange() {
@@ -142,6 +151,33 @@ public class RabbitMQConfig {
                 .bind(searchIndexDeadLetterQueue())
                 .to(deadLetterExchange())
                 .with(searchIndexDlq);
+    }
+
+
+    @Bean
+    public Queue imageDeleteQueue() {
+        return queueWithDeadLetter(imageDeleteQueue, imageDeleteDlq);
+    }
+
+    @Bean
+    public Queue imageDeleteDeadLetterQueue() {
+        return QueueBuilder.durable(imageDeleteDlq).build();
+    }
+
+    @Bean
+    public Binding imageDeleteBinding() {
+        return BindingBuilder
+                .bind(imageDeleteQueue())
+                .to(userEventsExchange())
+                .with(imageDeleteRoutingKey);
+    }
+
+    @Bean
+    public Binding imageDeleteDlqBinding() {
+        return BindingBuilder
+                .bind(imageDeleteDeadLetterQueue())
+                .to(deadLetterExchange())
+                .with(imageDeleteDlq);
     }
 
     private Queue queueWithDeadLetter(String queueName, String dlqName) {

@@ -5,6 +5,7 @@ import blog.code.codeblog.model.UserFollow;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -37,6 +38,10 @@ public interface UserFollowRepository extends JpaRepository<UserFollow, UUID> {
 
     @Query("SELECT uf.followed.id FROM UserFollow uf WHERE uf.follower.id = :userId")
     Set<UUID> findFollowedIdsByUserId(@Param("userId") UUID userId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM UserFollow uf WHERE uf.follower.id = :userId OR uf.followed.id = :userId")
+    int deleteAllInvolvingUser(@Param("userId") UUID userId);
 
 }
 

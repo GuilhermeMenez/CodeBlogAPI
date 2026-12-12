@@ -11,6 +11,7 @@ import blog.code.codeblog.dto.post.PostResponseDTO;
 import blog.code.codeblog.enums.FlowImageFlag;
 import blog.code.codeblog.enums.SearchEntityType;
 import blog.code.codeblog.enums.SearchIndexAction;
+import blog.code.codeblog.messaging.event.ImageDeletionEvent;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
 import blog.code.codeblog.messaging.event.ImageUploadEvent;
 import blog.code.codeblog.messaging.event.SearchIndexEvent;
@@ -134,6 +135,7 @@ public class PostService implements PostServiceInterface {
     }
 
     @Override
+    @Transactional
     @Caching(evict = {
             @CacheEvict(value = POST_CACHE, key = "#deletePostCommand.postId"),
             @CacheEvict(value = USER_POSTS_CACHE, allEntries = true),
@@ -142,9 +144,34 @@ public class PostService implements PostServiceInterface {
     public void deletePost(DeletePostCommand deletePostCommand) {
         log.info("[deletePost] Attempting to delete post. postId: {}", deletePostCommand.getPostId());
         Post post = getUserPost(deletePostCommand.getPostId(), deletePostCommand.getAuthorId());
+        removePost(post);
+        log.info("[deletePost] Post deleted successfully. postId: {}", post.getId());
+    }
+
+    @Override
+    @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = POST_CACHE, key = "#command.postId"),
+            @CacheEvict(value = USER_POSTS_CACHE, allEntries = true),
+            @CacheEvict(value = FEED_CACHE, allEntries = true)
+    })
+    public void deletePostAsAdmin(AdminDeletePostCommand command) {
+        log.info("[deletePostAsAdmin] Admin attempting to delete post. postId: {}, adminId: {}", command.getPostId(), command.getAdminId());
+        Post post = postRepository.findById(command.getPostId())
+                .orElseThrow(() -> {
+                    log.warn("[deletePostAsAdmin] Post not found. postId: {}", command.getPostId());
+                    return new EntityNotFoundException("Post not found");
+                });
+        UUID ownerId = post.getUser() != null ? post.getUser().getId() : null;
+        removePost(post);
+        log.warn("[deletePostAsAdmin] Post deleted by admin. postId: {}, ownerId: {}, adminId: {}", post.getId(), ownerId, command.getAdminId());
+    }
+
+    private void removePost(Post post) {
+        List<String> imageIds = post.getImages() != null ? List.copyOf(post.getImages().keySet()) : List.of();
         postRepository.deleteById(post.getId());
         publishSearchIndex(SearchEntityType.POST, post.getId(), SearchIndexAction.DELETE, false);
-        log.info("[deletePost] Post deleted successfully. postId: {}", post.getId());
+        imageIds.forEach(publicId -> eventPublisher.publishEvent(ImageDeletionEvent.of(publicId)));
     }
 
     @Override
