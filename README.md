@@ -1,22 +1,24 @@
 # 📝 CodeBlog - Plataforma Social de Blog para Programadores
 
 [![Java](https://img.shields.io/badge/Java-21-ED8936?style=flat-square&logo=java)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.5-6DB33F?style=flat-square&logo=spring-boot)](https://spring.io/projects/spring-boot)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-42.7.3-336791?style=flat-square&logo=postgresql)](https://www.postgresql.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-6DB33F?style=flat-square&logo=spring-boot)](https://spring.io/projects/spring-boot)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?style=flat-square&logo=redis)](https://redis.io/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)]
+[![RabbitMQ](https://img.shields.io/badge/RabbitMQ-Mensageria-FF6600?style=flat-square&logo=rabbitmq)](https://www.rabbitmq.com/)
+[![Elasticsearch](https://img.shields.io/badge/Elasticsearch-Busca-005571?style=flat-square&logo=elasticsearch)](https://www.elastic.co/elasticsearch)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 ## 📋 Visão Geral
 
-**CodeBlog** é uma plataforma de blog social escalável desenvolvida em **Java 21 com Spring Boot 3.4.5**, projetada para permitir que programadores compartilhem conteúdo técnico, comentem posts e sigam uns aos outros.
+**CodeBlog** é uma API REST de blog social desenvolvida em **Java 21 com Spring Boot 4.1.1** (Spring Framework 7, Jackson 3), projetada para que programadores compartilhem conteúdo técnico, comentem posts, sigam uns aos outros e recebam notificações em tempo real.
 
-A aplicação implementa técnicas de paginação, otimização de performance com Redis, segurança com JWT, e fornece uma **API RESTful** com documentação automática via OpenAPI 3.0/Swagger.
+A aplicação usa paginação, cache com Redis, processamento assíncrono com RabbitMQ, busca com Elasticsearch, notificações via SSE e autenticação com JWT próprio ou Auth0 (OTP/passwordless). A documentação da API é gerada automaticamente via OpenAPI/Swagger.
 
 ## 🎯 Funcionalidades Principais
 
 ### 👥 Gestão de Usuários
 - ✅ Registro e autenticação com JWT ou Auth0 via OTP
-- ✅ Atualização de foto de perfil (integração Cloudinary)
+- ✅ Atualização de foto de perfil (upload assíncrono para o Cloudinary)
 - ✅ Sistema de seguimento
 - ✅ Visualização de seguidores e de quem o usuário segue
 - ✅ Exclusão de conta
@@ -24,13 +26,23 @@ A aplicação implementa técnicas de paginação, otimização de performance c
 ### 📝 Posts
 - ✅ Criação de posts com conteúdo textual e imagens
 - ✅ Edição e exclusão de posts próprios
-- ✅ Feed personalizado com balanceamento entre posts de quem você segue e que não segue
+- ✅ Feed personalizado com balanceamento entre posts de quem você segue e de quem não segue
 - ✅ Visualização de posts por usuário
 
 ### 💬 Comentários
 - ✅ Adicionar comentários em posts
 - ✅ Visualização de comentários paginados
-- ✅ Exclusão de comentários próprios
+- ✅ Edição e exclusão de comentários próprios
+
+### 🔔 Notificações
+- ✅ Notificação ao ganhar um novo seguidor
+- ✅ Entrega em tempo real via SSE (Server-Sent Events), com suporte a várias abas/dispositivos
+- ✅ Listagem de não lidas e marcação como lidas
+
+### 🔍 Busca
+- ✅ Busca de posts e usuários com Elasticsearch
+- ✅ Sugestões (autocomplete)
+- ✅ Indexação assíncrona via RabbitMQ e reindexação completa na inicialização
 
 ---
 
@@ -40,78 +52,53 @@ A aplicação implementa técnicas de paginação, otimização de performance c
 | Tecnologia | Versão | Propósito |
 |-----------|--------|---------|
 | Java | 21 | Linguagem principal |
-| Spring Boot | 3.4.5 | Framework principal |
+| Spring Boot | 4.1.1 | Framework principal |
+| Spring Framework | 7.x | Base do Spring Boot |
 | Spring Data JPA | - | ORM e persistência |
-| Spring Web MVC | - | APIs RESTful |
-| Lombok | 1.18.32 | Redução de boilerplate |
+| Spring Web MVC | - | APIs RESTful e SSE |
+| Jackson | 3.1.8 (`tools.jackson`) | Serialização JSON |
+| Lombok | 1.18.48 | Redução de boilerplate |
 
 ### **Segurança & Autenticação**
 | Tecnologia | Versão | Propósito |
 |-----------|--------|---------|
-| Spring Security | 6.4.10 | Autenticação e autorização |
-| JWT (JJWT) | 0.12.6 | Tokens estateless |
-| Auth0 JWT | 4.5.0 | Validação JWT alternativa |
-| Nimbus JOSE+JWT | 10.3 | Suporte JOSE |
-| OAuth2 Resource Server | - | Validação OAuth2 |
+| Spring Security | 7.x | Autenticação e autorização |
+| JWT (JJWT) | 0.13.0 | Tokens stateless da aplicação |
+| Auth0 Java JWT | 4.6.2 | Validação de tokens do Auth0 |
+| OAuth2 Resource Server / Client | - | Integração com Auth0 (OTP) |
 
 ### **Banco de Dados**
 | Tecnologia | Versão | Propósito |
 |-----------|--------|---------|
-| PostgreSQL | 42.7.3 | Banco principal (produção) |
-| H2 | 2.3.232 | Banco em memória (testes) |
-| Hibernate | - | ORM mapeamento |
+| PostgreSQL | 16 (driver 42.7.14) | Banco principal |
+| H2 | 2.5.252 | Banco em memória (testes) |
+| Hibernate | - | Mapeamento ORM |
 
-### **Cache & Performance**
-| Tecnologia | - | Propósito |
+### **Cache, Mensageria & Busca**
+| Tecnologia | Versão | Propósito |
 |-----------|--------|---------|
 | Spring Data Redis | - | Cache distribuído |
-| Redis | - | Cache em memória |
+| Redis | 7 | Cache em memória |
+| Spring AMQP | - | Integração com RabbitMQ |
+| RabbitMQ | 3.13 | Filas assíncronas (com DLQ) |
+| Spring Data Elasticsearch | - | Integração com Elasticsearch |
+| Elasticsearch | 9.4.5 | Busca e sugestões |
 
 ### **Integração & APIs**
 | Tecnologia | Versão | Propósito |
 |-----------|--------|---------|
-| Cloudinary | 2.0.0 | Upload e hospedagem de imagens |
-| SpringDoc OpenAPI | 2.8.14 | Documentação automática |
-| Swagger UI | - | Interface de documentação |
-
-### **Validação & Logging**
-| Tecnologia | Versão | Propósito |
-|-----------|--------|---------|
-| Hibernate Validator | 8.0.0 | Validação de dados |
-| Jakarta Validation | 3.0.2 | Especificação de validação |
-| Logback | 1.5.25 | Logging estruturado |
-| SLF4J | - | Abstração de logging |
+| Cloudinary | 2.5.0 | Upload e hospedagem de imagens |
+| SpringDoc OpenAPI | 3.1.1 | Documentação automática (Swagger UI) |
+| Spring Boot Actuator | - | Health checks e métricas |
 
 ### **Testing**
 | Tecnologia | Versão | Propósito |
 |-----------|--------|---------|
 | JUnit 5 | - | Framework de testes |
 | Mockito | - | Mocking de dependências |
-| AssertJ | 3.27.7 | Assertions fluentes |
-| Spring Boot Test | - | Utilitários de teste |
-| Testcontainers | 1.21.4 | Redis efêmero para os testes de integração |
-
-#### Executando os testes
-
-```bash
-./mvnw test
-```
-
-Os testes de integração precisam de um Redis. Eles o resolvem sozinhos, nesta ordem:
-
-1. **Redis externo**, se você indicar um — use isto em máquinas sem Docker:
-   ```bash
-   ./mvnw test -Dredis.test.host=localhost -Dredis.test.port=6379
-   # ou, via variáveis de ambiente: REDIS_TEST_HOST / REDIS_TEST_PORT
-   ```
-   Um `redis-server` instalado localmente (`apt install redis-server`, `brew install redis`) já serve.
-   Os testes apagam apenas as chaves que eles mesmos criam (`integration:test:*` e os prefixos dos
-   caches), nunca um `FLUSHDB` — mas ainda assim prefira uma instância descartável.
-
-2. **Testcontainers**, se houver Docker: sobe um `redis:7-alpine` efêmero automaticamente. Nada a fazer.
-
-3. **Nenhum dos dois**: as classes que dependem de Redis são puladas com uma mensagem explicando
-   como habilitá-las, e o restante da suíte (a maioria dos testes) roda normalmente.
+| AssertJ | - | Assertions fluentes |
+| Spring Boot Test | - | Utilitários de teste (MockMvc, slices) |
+| Testcontainers | - | Redis, RabbitMQ e Elasticsearch efêmeros nos testes de integração |
 
 ---
 
@@ -119,74 +106,74 @@ Os testes de integração precisam de um Redis. Eles o resolvem sozinhos, nesta 
 
 ### Padrão em Camadas
 ```
-Controller (REST Endpoints) 
-    ↓ (requisições HTTP)
-Service (Lógica de Negócio)
-    ↓ (regras de negócio)
-Repository (Acesso a Dados)
-    ↓ (queries JPA/SQL)
-Banco de Dados (PostgreSQL/H2)
+Controller (REST Endpoints)
+    ↓ obtém o usuário logado (UserProvider) e delega
+Facade (orquestração)
+    ↓ converte DTOs em Commands via Mappers
+Service (lógica de negócio, cache, publicação de eventos)
+    ↓
+Repository (Spring Data JPA / Elasticsearch)
+    ↓
+PostgreSQL · Redis · Elasticsearch
 ```
+
+### Fluxos assíncronos (RabbitMQ)
+Todas as filas ficam em um exchange do tipo topic (`user.events.exchange`), e cada uma tem sua DLQ. Os consumers tentam 3 vezes e, se continuarem falhando, a mensagem vai para a DLQ.
+
+| Fluxo | Publisher → Consumer | O que faz |
+|-------|----------------------|-----------|
+| Upload de imagem | `CloudinaryUploadPublisher` → `CloudinaryUploadConsumer` | Envia a imagem (perfil ou post) ao Cloudinary e persiste a URL |
+| Notificação de follow | `UserFollowPublisher` → `UserFollowConsumer` | Persiste a notificação e envia via SSE (`SseNotificationHub`) |
+| Indexação de busca | `SearchIndexPublisher` → `SearchIndexConsumer` | Mantém os índices do Elasticsearch sincronizados |
+
+Mais detalhes em [`docs/`](docs/).
 
 ### Estrutura de Diretórios
 ```
 src/main/java/blog/code/codeblog/
-├── command/             # Objetos auxiliares para comandos de aplicação
-├── config/              # Configurações da aplicação
-│   ├── security/        # Segurança, filtros e autenticação
-│   └── handlers/        # Tratamento global de exceções
-├── controller/          # REST Controllers (endpoints)
+├── command/            # Objetos imutáveis de comando (feed, post, search, user)
+├── config/             # Redis, RabbitMQ, Cloudinary, CORS, Swagger
+│   ├── security/       # SecurityConfiguration, SecurityFilter, handlers de auth
+│   └── handlers/       # GlobalExceptionHandler
+├── controller/         # REST Controllers
 │   ├── AutheticationController
 │   ├── UserController
 │   ├── PostController
 │   ├── CommentController
+│   ├── NotificationController
+│   ├── SearchController
 │   └── CloudinaryController
-├── dto/                 # Data Transfer Objects
-│   ├── authentication/
-│   ├── cloudinary/
-│   ├── comment/
-│   ├── follow/
-│   ├── post/
-│   └── user/
-├── facade/              # Camada de orquestração entre controller e service
-├── mapper/              # Conversores entre entidades e DTOs
-├── model/               # Entidades JPA
-│   ├── User
-│   ├── Post
-│   ├── Comment
-│   └── UserFollow
-├── repository/         # Acesso a dados (JPA)
-│   ├── UserRepository
-│   ├── PostRepository
-│   ├── CommentRepository
-│   └── UserFollowRepository
-├── service/            # Lógica de negócio
-│   ├── integration/
-│   ├── interfaces/
-│   ├── provider/
-│   ├── AuthenticationService
-│   ├── AuthorizationService
-│   ├── CloudinaryService
-│   ├── CommentService
-│   ├── FeedService
-│   ├── PostService
-│   ├── TokenService
-│   └── UserService
-├── enums/              # Enumerações
-├── error/              # Tratamento de erros personalizados
+├── dto/                # Data Transfer Objects
+├── enums/              # AuthFlow, FlowImageFlag, SearchEntityType, ...
+├── error/              # ErrorResponse
 ├── execptions/         # Exceções específicas do projeto
-└── CodeBlogApplication # Classe principal
+├── facade/             # Orquestração entre controller e service
+├── mapper/             # Conversores entre entidades, DTOs e Commands
+├── messaging/          # RabbitMQ
+│   ├── consumer/
+│   ├── event/
+│   ├── listener/
+│   └── publisher/
+├── model/              # Entidades JPA (User, Post, Comment, UserFollow, Notification) e documentos de busca
+├── repository/         # Repositórios JPA e Elasticsearch
+├── service/            # Lógica de negócio
+│   ├── integration/    # Auth0ServiceIntergration
+│   ├── interfaces/
+│   ├── provider/       # UserProvider
+│   └── search/         # Indexação e busca
+└── CodeBlogApplication
 
 src/test/java/blog/code/codeblog/
-├── config/
-│   ├── handlers/       # Testes do handler global
-│   └── security/       # Testes de segurança
+├── config/             # Testes de handlers e segurança
 ├── controller/         # Testes dos controllers
-├── integration/        # Testes de integração
-├── mapper/             # Testes dos mappers
-├── repository/         # Testes dos repositories
-└── service/            # Testes dos services
+├── integration/        # Testes de integração (support/ com Redis, RabbitMQ e Elasticsearch)
+├── mapper/
+├── messaging/
+├── repository/
+└── service/
 ```
+
+> Alguns nomes têm typos históricos e são os nomes reais no código: `AutheticationController`, `execptions/`, `Auth0ServiceIntergration`.
 
 ---
 
@@ -194,66 +181,168 @@ src/test/java/blog/code/codeblog/
 
 ### Pré-requisitos
 - **Java 21** ou superior
-- **Maven 3.6+**
-- **PostgreSQL 14+** (para desenvolvimento)
-- **Redis** (para cache)
-- **Cloudinary Account** (para upload de imagens)
+- **Docker** + Docker Compose (para PostgreSQL, Redis, RabbitMQ e Elasticsearch)
+- Conta no **Cloudinary** (upload de imagens)
+- Conta no **Auth0** (somente para o login via OTP)
 
-### Variáveis de Ambiente
+> Não é preciso instalar o Maven: o projeto inclui o Maven Wrapper (`mvnw` no Linux/macOS, `mvnw.cmd` no Windows).
 
-Configurar as variáveis de ambiente conforme abaixo (exemplo para desenvolvimento local):
-
-```env
-# Banco de Dados
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/codeblog
-SPRING_DATASOURCE_USERNAME=seu_usuario
-SPRING_DATASOURCE_PASSWORD=sua_senha
-SPRING_JPA_HIBERNATE_DDL_AUTO=update
-
-# Redis
-SPRING_REDIS_HOST=localhost
-SPRING_REDIS_PORT=6379
-SPRING_REDIS_TIMEOUT=60000ms
-
-# JWT
-JWT_SECRET=sua_chave_secreta_muito_segura_aqui_minimo_256_bits
-JWT_EXPIRATION=86400000
-
-# Cloudinary
-CLOUDINARY_CLOUD_NAME=seu_cloud_name
-CLOUDINARY_API_KEY=sua_api_key
-CLOUDINARY_API_SECRET=sua_api_secret
-
-# Perfil
-SPRING_PROFILES_ACTIVE=local
-```
-
-### Instalação e Execução
-
-#### 1️⃣ Clonar o repositório
+### 1️⃣ Clonar o repositório
 ```bash
-git clone https://github.com/seu-usuario/CodeBlog.git
+git clone https://github.com/GuilhermeMenez/CodeBlog.git
 cd CodeBlog
 ```
 
-#### 2️⃣ Instalar dependências
+### 2️⃣ Subir a infraestrutura local
 ```bash
-mvn clean install
+docker compose up -d
 ```
 
-#### 3️⃣ Executar a aplicação
+| Serviço | Porta no host | Observação |
+|---------|---------------|------------|
+| PostgreSQL | **5433** | banco `codeblog`, usuário `codeblog_user`, senha `change_me` (padrões do compose) |
+| Redis | 6379 | |
+| RabbitMQ | 5672 | painel em http://localhost:15672 (`guest` / `guest`) |
+| Elasticsearch | 9200 | sem autenticação (apenas dev) |
+
+As credenciais do Postgres e do RabbitMQ podem ser sobrescritas com `POSTGRES_DB`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `RABBITMQ_USER` e `RABBITMQ_PASSWORD`.
+
+### 3️⃣ Configurar o perfil local
+O perfil padrão é `local`, que lê `src/main/resources/application-local.yaml`. Esse arquivo **não é versionado** (está no `.gitignore`), então crie o seu com base neste modelo:
+
+```yaml
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+  datasource:
+    url: jdbc:postgresql://localhost:5433/codeblog
+    username: codeblog_user
+    password: change_me
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  elasticsearch:
+    uris: http://localhost:9200
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://SEU-TENANT.auth0.com/
+
+api:
+  security:
+    token:
+      secret: sua_chave_secreta_bem_longa
+
+auth0:
+  issuer-uri: https://SEU-TENANT.auth0.com/
+  audience: https://codeblog.api
+  client:
+    id: SEU_CLIENT_ID
+    secret: SEU_CLIENT_SECRET
+
+cloudinary:
+  cloud-name: SEU_CLOUD_NAME
+  api-key: SUA_API_KEY
+  api-secret: SEU_API_SECRET
+```
+
+> ⚠️ Nunca faça commit de credenciais reais.
+
+### 4️⃣ Executar a aplicação
+
+**Linux / macOS**
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
+**Windows (cmd)**
+```cmd
+mvnw.cmd spring-boot:run
 ```
 
-A aplicação estará disponível em: `http://localhost:8080`
+**Windows (PowerShell)**
+```powershell
+.\mvnw.cmd spring-boot:run
+```
 
-#### 4️⃣ Acessar a documentação da API
+A aplicação fica disponível em `http://localhost:8080`.
+
+> 💡 **IntelliJ IDEA:** para abrir o terminal integrado, use `Alt + F12` ou `View → Tool Windows → Terminal`. Para usar o cmd em vez do PowerShell, clique na setinha ˅ ao lado do `+` no terminal e escolha **Command Prompt**, ou configure `cmd.exe` em `Settings → Tools → Terminal → Shell path`.
+
+### 5️⃣ Acessar a documentação da API
 - **Swagger UI**: http://localhost:8080/swagger-ui.html
 - **OpenAPI JSON**: http://localhost:8080/v3/api-docs
+
+### Comandos úteis
+
+| Ação | Linux / macOS | Windows (cmd) |
+|------|---------------|---------------|
+| Rodar a aplicação | `./mvnw spring-boot:run` | `mvnw.cmd spring-boot:run` |
+| Build completo | `./mvnw clean install` | `mvnw.cmd clean install` |
+| Rodar todos os testes | `./mvnw test` | `mvnw.cmd test` |
+| Rodar uma classe de teste | `./mvnw test -Dtest=UserServiceTest` | `mvnw.cmd test -Dtest=UserServiceTest` |
+| Rodar um método/padrão | `./mvnw test -Dtest=UserServiceTest#follow*` | `mvnw.cmd test -Dtest=UserServiceTest#follow*` |
+| Verificação do CI | `./mvnw -B verify` | `mvnw.cmd -B verify` |
+| Subir a infraestrutura | `docker compose up -d` | `docker compose up -d` |
+| Parar a infraestrutura | `docker compose down` | `docker compose down` |
+
+### Produção (perfil `prod`)
+Com `SPRING_PROFILES_ACTIVE=prod`, a configuração vem de variáveis de ambiente:
+
+```env
+DATABASE_URL=jdbc:postgresql://host:5432/codeblog
+DATABASE_USERNAME=...
+DATABASE_PASSWORD=...
+JWT_SECRET=...
+REDIS_HOST=...  REDIS_PORT=...  REDIS_USERNAME=...  REDIS_PASSWORD=...  REDIS_SSL=true
+RABBITMQ_HOST=...  RABBITMQ_PORT=...  RABBITMQ_USER=...  RABBITMQ_PASSWORD=...
+ELASTICSEARCH_URIS=...  ELASTICSEARCH_USERNAME=...  ELASTICSEARCH_PASSWORD=...
+AUTH0_ISSUER_URI=...  AUTH0_AUDIENCE=...  AUTH0_CLIENT_ID=...  AUTH0_CLIENT_SECRET=...
+CLOUDINARY_CLOUD_NAME=...  CLOUDINARY_API_KEY=...  CLOUDINARY_API_SECRET=...
+PORT=8080
 ```
+
+---
+
+## 🧪 Testes
+
+```bash
+./mvnw test        # Linux / macOS
+mvnw.cmd test      # Windows
+```
+
+Os testes usam o perfil `test` (`src/test/resources/application-test.yaml`), com H2 em memória e valores fictícios para Auth0, Cloudinary e JWT.
+
+Os testes de integração precisam de Redis, RabbitMQ e Elasticsearch. Cada um é resolvido nesta ordem:
+
+1. **Instância externa**, se você indicar uma. Use isto em máquinas sem Docker:
+   ```bash
+   ./mvnw test -Dredis.test.host=localhost -Dredis.test.port=6379 \
+               -Drabbitmq.test.host=localhost -Drabbitmq.test.port=5672 \
+               -Delasticsearch.test.uris=http://localhost:9200
+   ```
+   Ou, via variáveis de ambiente: `REDIS_TEST_HOST` / `REDIS_TEST_PORT`, `RABBITMQ_TEST_HOST` / `RABBITMQ_TEST_PORT` e `ELASTICSEARCH_TEST_URIS`.
+   Os testes de Redis apagam apenas as chaves que eles mesmos criam (`integration:test:*` e os prefixos dos caches), nunca um `FLUSHDB`. Mesmo assim, prefira uma instância descartável.
+
+2. **Testcontainers**, se houver Docker: os containers são criados automaticamente.
+
+3. **Nenhum dos dois**: as classes que dependem desses serviços são **puladas** (não falham), com uma mensagem explicando como habilitá-las. O restante da suíte roda normalmente.
+
+No CI (`.github/workflows/ci.yml`), Redis, RabbitMQ e Elasticsearch rodam como service containers e são passados aos testes por essas variáveis de ambiente.
 
 ---
 
@@ -300,34 +389,51 @@ A aplicação estará disponível em: `http://localhost:8080`
 | PUT | `/comment/update/{id}` | Atualizar comentário |
 | DELETE | `/comment/delete/{id}` | Deletar comentário |
 
+### 🔔 Notificações
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/notifications/stream` | Assinar notificações em tempo real (SSE, `text/event-stream`) |
+| GET | `/notifications/unread` | Listar notificações não lidas |
+| PATCH | `/notifications/read` | Marcar todas como lidas |
+
+### 🔍 Busca
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/search/posts?q=&page=0&size=10` | Buscar posts |
+| GET | `/search/users?q=&page=0&size=10` | Buscar usuários |
+| GET | `/search/suggest?q=&limit=5` | Sugestões de posts/usuários (mínimo de 2 caracteres) |
+
 ### 📸 Mídia
 | Método | Endpoint | Descrição |
 |--------|----------|-----------|
 | POST | `/image/upload` | Upload de imagem |
 | DELETE | `/image/delete` | Deletar imagem |
 
-> Observação: os endpoints acima refletem os `@RequestMapping`/`@GetMapping`/`@PostMapping` reais dos controllers atuais. Em alguns pontos, o projeto usa nomes com typos históricos, como `AutheticationController` e `execptions/`.
+> Rotas públicas: `/auth/login`, `/auth/register`, `/auth/otp/*` e Swagger. As demais exigem o header `Authorization: Bearer <token>`.
 
 ---
 
 ## 🔒 Segurança
 
 ### Implementado
-✅ **Autenticação JWT**: Tokens estateless validados em cada requisição  
-✅ **Autorização**: Baseada em roles e validação de proprietário  
-✅ **Validação de Entrada**: Hibernate Validator + Jakarta Validation  
-✅ **Proteção contra CVEs**: Override de dependências vulneráveis  
-✅ **Senhas Criptografadas**: BCrypt via Spring Security  
-✅ **CORS**: Configurado para ambientes de desenvolvimento e produção  
-✅ **Global Exception Handler**: Mensagens de erro seguras e consistentes
+✅ **Autenticação JWT**: tokens stateless validados em cada requisição por um `SecurityFilter` próprio
+✅ **Login passwordless**: OTP via Auth0
+✅ **Autorização**: baseada em roles e na validação de proprietário
+✅ **Validação de Entrada**: Jakarta Bean Validation
+✅ **Senhas Criptografadas**: BCrypt via Spring Security
+✅ **CORS**: configurado para desenvolvimento e produção
+✅ **Global Exception Handler**: mensagens de erro seguras e consistentes
+✅ **Proteção contra CVEs**: versões de dependências fixadas no `pom.xml`
 
-### Versões Seguras Override
+### Versões fixadas no `pom.xml`
 ```text
-Spring Framework: 6.2.13
-Spring Security: 6.4.10
-Tomcat: 10.1.47 (corrige CVE-2025-31651)
-Logback: 1.5.25 (corrige CVE-2026-1225)
-AssertJ: 3.27.7 (corrige CVE-2026-24400)
+Tomcat:              11.0.27
+Jackson 3 (BOM):     3.1.8
+Jackson 2 (BOM):     2.21.8
+RabbitMQ AMQP client: 5.37.0
+OpenTelemetry:       1.67.0
+PostgreSQL driver:   42.7.14
+H2:                  2.5.252
 ```
 
 ---
@@ -343,7 +449,7 @@ AssertJ: 3.27.7 (corrige CVE-2026-24400)
   "photo": "https://cloudinary.com/...",
   "followersCount": 45,
   "followingCount": 28,
-  "createdAt": "2024-03-17T10:30:00Z"
+  "createdAt": "2024-03-17T10:30:00"
 }
 ```
 
@@ -367,25 +473,24 @@ AssertJ: 3.27.7 (corrige CVE-2026-24400)
 ### ❌ Erro (4xx/5xx)
 ```json
 {
-  "timestamp": "2024-03-17T10:30:00Z",
-  "status": 404,
-  "error": "Not Found",
-  "message": "User not found with id: 550e8400-e29b-41d4-a716-446655440000",
-  "path": "/api/users/550e8400-e29b-41d4-a716-446655440000"
+  "timestamp": "2024-03-17T10:30:00",
+  "status": 401,
+  "error": "Invalid credentials",
+  "message": "Invalid credentials",
+  "path": "/auth/login"
 }
 ```
 
-### ⚠️ Validação (422 Unprocessable Entity)
+> Todas as respostas de erro usam o formato `ErrorResponse` (`timestamp`, `status`, `error`, `message`, `path`). Hoje `error` e `message` trazem o mesmo texto.
+
+### ⚠️ Validação (400 Bad Request)
 ```json
 {
-  "timestamp": "2024-03-17T10:30:00Z",
-  "status": 422,
-  "error": "Validation Error",
-  "message": "Validation failed for object='userDTO'",
-  "errors": {
-    "email": "must be a valid email address",
-    "name": "size must be between 3 and 100"
-  }
+  "timestamp": "2024-03-17T10:30:00",
+  "status": 400,
+  "error": "Validation error in submitted data",
+  "message": "Validation error in submitted data",
+  "path": "/auth/register"
 }
 ```
 
@@ -394,43 +499,40 @@ AssertJ: 3.27.7 (corrige CVE-2026-24400)
 ## 🔧 Técnicas Implementadas
 
 ### 1️⃣ **Feed Balanceado com Shuffle Determinístico**
-- Algoritmo de seed baseado em timestamp para aleatoriedade consistente
-- Cache inteligente com Redis para performance
-- Limite máximo de posts configurável por página
-- Filtro temporal (últimos 7 dias) para posts sem seguidores
+- A seed vem do timestamp dividido por `feed.seed-interval-ms`, então a ordem fica estável dentro de cada janela de tempo
+- O resultado fica em cache no Redis, e a chave inclui essa janela
+- Limite máximo de posts buscados configurável (`feed.max-posts-fetch-limit`)
+- Filtro temporal (`feed.recent-posts-days`, padrão 7 dias) para posts de quem você não segue
 
-### 2️⃣ **Paginação Otimizada**
-- **Offset-based Pagination**: Implementado com Spring Data `Pageable`
-- **Cursor-based Pagination**: Documentado como proposta futura
-- Cache em Redis reduz queries ao banco
-- TTL (Time To Live) configurável
+### 2️⃣ **Cache com Redis**
+- `@Cacheable` / `@CacheEvict` com TTL próprio para cada cache (feed, posts do usuário, comentários, seguidores, ...)
+- Os caches afetados são invalidados a cada mutação
 
-### 3️⃣ **Segurança Avançada**
-- Custom SecurityFilter para validação JWT por requisição
-- CustomAuthenticationEntryPoint para tratamento de erros de autenticação
-- Override de dependências vulneráveis
-- Validação em múltiplas camadas
+### 3️⃣ **Processamento Assíncrono**
+- Upload de imagens, notificações e indexação de busca rodam fora da requisição via RabbitMQ
+- Retry automático (3 tentativas) e Dead Letter Queue para cada fila
+- Mensagens em JSON
 
-### 4️⃣ **Arquitetura Robusta**
-- Padrão de camadas bem definido (Controller → Service → Repository)
-- DTOs para separação entre camadas
+### 4️⃣ **Notificações em Tempo Real**
+- SSE com um `SseEmitter` por aba/dispositivo (`SseNotificationHub`)
+- Notificações persistidas, que também podem ser consultadas depois
+
+### 5️⃣ **Busca Full-Text**
+- Índices de posts e usuários no Elasticsearch, com settings próprios (`src/main/resources/elasticsearch/`)
+- Sincronização via eventos e reindexação em lote na inicialização (`app.search.*`)
+
+### 6️⃣ **Arquitetura em Camadas**
+- Controller → Facade → (Mapper → Command) → Service → Repository
+- DTOs e Commands imutáveis entre as camadas
 - Global Exception Handler centralizado
-- Logging estruturado com SLF4J/Logback
 
-### 5️⃣ **Persistência Flexível**
-- JPA/Hibernate com suporte a múltiplos bancos
-- PostgreSQL para produção
-- H2 em memória para testes
-- Migrations automáticas com Hibernate DDL
-
-### 6️⃣ **Testing**
+### 7️⃣ **Testing**
 - Testes unitários com Mockito
-- Testes de integração com Spring Boot Test Context
-- Testes de repository com H2
-- Cobertura de controllers, services e repositories
+- Testes de controllers com MockMvc
+- Testes de integração com Testcontainers (ou instâncias externas)
+- CI no GitHub Actions rodando `./mvnw -B verify`
 
 ---
-
 
 ## 📝 Licença
 
@@ -450,25 +552,26 @@ Desenvolvido por **Guilherme Menezes**
 
 ## 📞 Suporte
 
-Para dúvidas ou problemas, abra uma issue no repositório ou entre em contato através do email.
+Para dúvidas ou problemas, abra uma issue no repositório ou entre em contato pelo email.
 
 ---
 
 ## 🎓 Aprendizados e Melhorias Futuras
 
 ### ✨ Próximas Features
-- [ ] Sistema de notificações
-- [ ] Busca avançada com ElasticSearch
-- [ ] Implementação do uso de IA para auxiliar na criação dos posts
+- [x] Sistema de notificações
+- [x] Busca avançada com Elasticsearch
+- [ ] Uso de IA para auxiliar na criação dos posts
 
-### 🔍 Melhorias infraestruturais
-- [ ] Usar algum serviço de monitoramento (ex: New Relic, Datadog)
-- [ ] Usar algum servico de logging (ex: Kibana, OpenSearch)
+### 🔍 Melhorias de Infraestrutura
+- [x] Uso de Docker (docker compose para o ambiente local)
+- [ ] Serviço de monitoramento (ex: New Relic, Datadog)
+- [ ] Serviço de logging (ex: Kibana, OpenSearch)
 
 ### 🛡️ Melhorias de Segurança
 - [ ] 2FA (Two-Factor Authentication)
-- [ ] Implementar RBAC (Role-Based Access Control)
+- [ ] RBAC (Role-Based Access Control)
 
 ---
 
-*Última atualização: Março 2025*
+*Última atualização: Novembro 2026*
