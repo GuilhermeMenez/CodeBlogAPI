@@ -16,17 +16,24 @@
     <properties>
         <java.version>21</java.version>
         <springdoc-openapi.version>3.1.1</springdoc-openapi.version>
-        <jjwt.version>0.13.0</jjwt.version>
         <java-jwt.version>4.6.2</java-jwt.version>
         <cloudinary.version>2.5.0</cloudinary.version>
         <lombok.version>1.18.48</lombok.version>
+
+        <!--
+            Overrides de segurança sobre as versões gerenciadas pelo Spring Boot 4.1.1.
+            Reavaliar (e remover os que ficarem redundantes) a cada upgrade do Boot.
+        -->
+        <!-- Boot gerencia 11.0.24: GHSA-9xv2-5v5q-p794, GHSA-f525-44xv-f2qj, GHSA-gcx9-497g-6cp6, GHSA-h3x4-894j-xpx5 -->
         <tomcat.version>11.0.27</tomcat.version>
+        <!-- Boot gerencia 5.30.0: vários GHSA (ex.: GHSA-5m9f-rphj-c435, GHSA-5xwg-cfvj-gff5), corrigidos até 5.36.1 -->
         <rabbit-amqp-client.version>5.37.0</rabbit-amqp-client.version>
+        <!-- Boot gerencia 3.1.5 / 2.21.5: GHSA-7hhh-6rmp-j9qf, GHSA-p6pp-m3f8-5c89 -->
         <jackson-bom.version>3.1.8</jackson-bom.version>
         <jackson-2-bom.version>2.21.8</jackson-2-bom.version>
-
+        <!-- Boot gerencia 1.62.0: GHSA-ccrj-gw8r-854m (parse de tracestate) -->
         <opentelemetry.version>1.67.0</opentelemetry.version>
-
+        <!-- Sem advisory conhecido nas versões do Boot; apenas mais recentes -->
         <postgresql.version>42.7.14</postgresql.version>
         <h2.version>2.5.252</h2.version>
     </properties>
@@ -55,10 +62,6 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-oauth2-client</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
         <dependency>
@@ -77,21 +80,6 @@
             <scope>test</scope>
         </dependency>
         <!-- JWT -->
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-api</artifactId>
-            <version>${jjwt.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-impl</artifactId>
-            <version>${jjwt.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-jackson</artifactId>
-            <version>${jjwt.version}</version>
-        </dependency>
         <dependency>
             <groupId>com.auth0</groupId>
             <artifactId>java-jwt</artifactId>
@@ -160,11 +148,6 @@
         <dependency>
             <groupId>com.cloudinary</groupId>
             <artifactId>cloudinary-http5</artifactId>
-            <version>${cloudinary.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.cloudinary</groupId>
-            <artifactId>cloudinary-taglib</artifactId>
             <version>${cloudinary.version}</version>
         </dependency>
     </dependencies>
