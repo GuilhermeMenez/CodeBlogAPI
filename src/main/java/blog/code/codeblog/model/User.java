@@ -49,6 +49,7 @@ public class User implements UserDetails {
 
     private String name;
 
+    @Enumerated(EnumType.STRING)
     private UserRoles role;
 
     @Column(name = "url_profile_pic")

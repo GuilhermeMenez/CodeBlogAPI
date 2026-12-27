@@ -25,6 +25,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
     @Query("SELECT p FROM Post p WHERE p.user.id = :userId ORDER BY p.date DESC")
     Page<Post> findByAuthorId(@Param("userId") UUID userId, Pageable pageable);
 
+    List<Post> findAllByUser_Id(UUID userId);
+
     @Query("SELECT COUNT(p) FROM Post p WHERE p.date >= :since")
     long countAllRecentPosts(@Param("since") LocalDate since);
 

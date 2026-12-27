@@ -55,6 +55,13 @@ public class PostMapper {
                 .build();
     }
 
+    public AdminDeletePostCommand mapToAdminDeletePostCommand(UUID postId, User admin) {
+        return AdminDeletePostCommand.builder()
+                .postId(postId)
+                .adminId(admin.getId())
+                .build();
+    }
+
     public PostResponseDTO toPostResponseDTO(Post post) {
         Map<String, String> imagesCopy = post.getImages() != null
                 ? new HashMap<>(post.getImages())

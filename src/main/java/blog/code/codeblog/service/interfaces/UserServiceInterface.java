@@ -17,6 +17,7 @@ public interface UserServiceInterface {
     User saveUser(CreateUserCommand user);
     UpdateUserResponseDTO updateUser(UpdateUserCommand command);
     void deleteUser(DeleteUserCommand command);
+    void deleteUserAsAdmin(AdminDeleteUserCommand command);
     void follow(FollowCommand command);
     void unfollow(UnfollowCommand command);
     User getReference(UUID id);

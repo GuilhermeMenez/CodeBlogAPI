@@ -1,5 +1,6 @@
 package blog.code.codeblog.service;
 
+import blog.code.codeblog.command.post.AdminDeletePostCommand;
 import blog.code.codeblog.command.post.CreatePostCommand;
 import blog.code.codeblog.command.post.DeletePostCommand;
 import blog.code.codeblog.command.post.DeletePostImageCommand;
@@ -11,6 +12,7 @@ import blog.code.codeblog.dto.post.PostResponseDTO;
 import blog.code.codeblog.enums.FlowImageFlag;
 import blog.code.codeblog.enums.SearchEntityType;
 import blog.code.codeblog.enums.SearchIndexAction;
+import blog.code.codeblog.messaging.event.ImageDeletionEvent;
 import blog.code.codeblog.messaging.event.ImageUploadCompletedEvent;
 import blog.code.codeblog.messaging.event.ImageUploadEvent;
 import blog.code.codeblog.messaging.event.SearchIndexEvent;
@@ -295,6 +297,62 @@ class PostServiceTest {
         assertEquals("User not authorized for this action", exception.getMessage());
         verify(postRepository).findById(postId);
         verify(postRepository, never()).deleteById(postId);
+    }
+
+    @Test
+    @DisplayName("Should let an admin delete a post owned by another user")
+    void deletePostAsAdminShouldDeleteOtherUsersPost() {
+        UUID postId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        User owner = new User();
+        owner.setId(UUID.randomUUID());
+        Post post = new Post();
+        post.setId(postId);
+        post.setUser(owner);
+        AdminDeletePostCommand command = AdminDeletePostCommand.builder().postId(postId).adminId(adminId).build();
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+
+        assertDoesNotThrow(() -> postService.deletePostAsAdmin(command));
+
+        verify(postRepository).deleteById(postId);
+        assertSearchIndexEvent(postId, SearchIndexAction.DELETE);
+    }
+
+    @Test
+    @DisplayName("Should queue every image of a deleted post for removal from Cloudinary")
+    void deletePostShouldQueueImageDeletion() {
+        UUID postId = UUID.randomUUID();
+        User owner = new User();
+        owner.setId(UUID.randomUUID());
+        Post post = new Post();
+        post.setId(postId);
+        post.setUser(owner);
+        post.setImages(new HashMap<>(Map.of("post_pics/a", "https://x/a.png", "post_pics/b", "https://x/b.png")));
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+
+        postService.deletePostAsAdmin(AdminDeletePostCommand.builder().postId(postId).adminId(UUID.randomUUID()).build());
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, times(3)).publishEvent(captor.capture());
+        Set<String> deleted = captor.getAllValues().stream()
+                .filter(ImageDeletionEvent.class::isInstance)
+                .map(e -> ((ImageDeletionEvent) e).getPublicId())
+                .collect(java.util.stream.Collectors.toSet());
+        assertEquals(Set.of("post_pics/a", "post_pics/b"), deleted);
+    }
+
+    @Test
+    @DisplayName("Should throw EntityNotFoundException when admin deletes a post that does not exist")
+    void deletePostAsAdminNotFoundShouldThrow() {
+        UUID postId = UUID.randomUUID();
+        AdminDeletePostCommand command = AdminDeletePostCommand.builder().postId(postId).adminId(UUID.randomUUID()).build();
+        when(postRepository.findById(postId)).thenReturn(Optional.empty());
+
+        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, () -> postService.deletePostAsAdmin(command));
+
+        assertEquals("Post not found", exception.getMessage());
+        verify(postRepository, never()).deleteById(any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test

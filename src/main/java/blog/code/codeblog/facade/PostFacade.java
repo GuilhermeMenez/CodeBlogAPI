@@ -40,6 +40,10 @@ public class PostFacade {
         postService.deletePost(PostMapper.mapToDeletePostCommand(postId, author));
     }
 
+    public void deletePostAsAdmin(UUID postId, User admin) {
+        postService.deletePostAsAdmin(PostMapper.mapToAdminDeletePostCommand(postId, admin));
+    }
+
     public PageResponseDTO<PostResponseDTO> getFeed(User user, int page, int size) {
         return feedService.getBalancedFeed(PostMapper.toGetFeedCommand(user, page, size));
     }

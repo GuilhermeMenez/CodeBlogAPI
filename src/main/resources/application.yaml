@@ -18,14 +18,17 @@ app:
       follow: user.follow.notification.queue
       image-upload: image.upload.queue
       search-index: search.index.queue
+      image-delete: image.delete.queue
     dlq:
       follow: user.follow.notification.dlq
       image-upload: image.upload.dlq
       search-index: search.index.dlq
+      image-delete: image.delete.dlq
     routing-key:
       follow: user.followed
       image-upload: image.upload
       search-index: search.index
+      image-delete: image.delete
   search:
     bootstrap-reindex: true
     reindex-batch-size: 500
@@ -55,8 +58,7 @@ spring:
             non_contextual_creation: true
         format_sql: false
     hibernate:
-      ddl-auto: create
-      show-sql: false
+      ddl-auto: validate
   data:
     redis:
       host: "${REDIS_HOST:localhost}"
@@ -79,7 +81,7 @@ spring:
         default-requeue-rejected: false
         retry:
           enabled: true
-          max-attempts: 3
+          max-retries: 3
 
 server:
   port: "${PORT:8080}"

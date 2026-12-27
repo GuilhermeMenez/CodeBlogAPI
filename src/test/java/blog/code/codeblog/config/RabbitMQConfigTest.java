@@ -33,6 +33,9 @@ class RabbitMQConfigTest {
     private static final String SEARCH_INDEX_QUEUE = "search.index.queue";
     private static final String SEARCH_INDEX_DLQ = "search.index.dlq";
     private static final String SEARCH_INDEX_ROUTING_KEY = "search.index";
+    private static final String IMAGE_DELETE_QUEUE = "image.delete.queue";
+    private static final String IMAGE_DELETE_DLQ = "image.delete.dlq";
+    private static final String IMAGE_DELETE_ROUTING_KEY = "image.delete";
 
     @Mock
     private ConnectionFactory connectionFactory;
@@ -53,6 +56,9 @@ class RabbitMQConfigTest {
         setField(config, "searchIndexRoutingKey", SEARCH_INDEX_ROUTING_KEY);
         setField(config, "searchIndexQueue", SEARCH_INDEX_QUEUE);
         setField(config, "searchIndexDlq", SEARCH_INDEX_DLQ);
+        setField(config, "imageDeleteRoutingKey", IMAGE_DELETE_ROUTING_KEY);
+        setField(config, "imageDeleteQueue", IMAGE_DELETE_QUEUE);
+        setField(config, "imageDeleteDlq", IMAGE_DELETE_DLQ);
     }
 
 
@@ -180,6 +186,39 @@ class RabbitMQConfigTest {
     }
 
     @Test
+    @DisplayName("imageDeleteQueue is durable and dead-letters to the image delete DLQ")
+    void imageDeleteQueueDeadLettersToImageDeleteDlq() {
+        Queue queue = config.imageDeleteQueue();
+
+        assertDurableQueue(queue, IMAGE_DELETE_QUEUE);
+        assertEquals(Map.of(
+                        "x-dead-letter-exchange", DEAD_LETTER_EXCHANGE,
+                        "x-dead-letter-routing-key", IMAGE_DELETE_DLQ),
+                queue.getArguments());
+    }
+
+    @Test
+    @DisplayName("imageDeleteDeadLetterQueue is durable and has no dead-letter arguments")
+    void imageDeleteDeadLetterQueueIsPlainDurableQueue() {
+        Queue queue = config.imageDeleteDeadLetterQueue();
+
+        assertDurableQueue(queue, IMAGE_DELETE_DLQ);
+        assertTrue(queue.getArguments().isEmpty());
+    }
+
+    @Test
+    @DisplayName("imageDeleteBinding routes the image delete routing key from the events exchange to the image delete queue")
+    void imageDeleteBindingRoutesToImageDeleteQueue() {
+        assertQueueBinding(config.imageDeleteBinding(), IMAGE_DELETE_QUEUE, EXCHANGE, IMAGE_DELETE_ROUTING_KEY);
+    }
+
+    @Test
+    @DisplayName("imageDeleteDlqBinding routes the image delete DLQ key from the DLX to the image delete DLQ")
+    void imageDeleteDlqBindingRoutesToImageDeleteDlq() {
+        assertQueueBinding(config.imageDeleteDlqBinding(), IMAGE_DELETE_DLQ, DEAD_LETTER_EXCHANGE, IMAGE_DELETE_DLQ);
+    }
+
+    @Test
     @DisplayName("dead-letter routing key of each main queue matches its DLQ binding")
     void deadLetterRoutingKeysMatchDlqBindings() {
         assertEquals(config.followDlqBinding().getRoutingKey(),
@@ -188,6 +227,8 @@ class RabbitMQConfigTest {
                 config.imageUploadQueue().getArguments().get("x-dead-letter-routing-key"));
         assertEquals(config.searchIndexDlqBinding().getRoutingKey(),
                 config.searchIndexQueue().getArguments().get("x-dead-letter-routing-key"));
+        assertEquals(config.imageDeleteDlqBinding().getRoutingKey(),
+                config.imageDeleteQueue().getArguments().get("x-dead-letter-routing-key"));
     }
 
 
