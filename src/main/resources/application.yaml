@@ -58,8 +58,7 @@ spring:
             non_contextual_creation: true
         format_sql: false
     hibernate:
-      ddl-auto: create
-      show-sql: false
+      ddl-auto: validate
   data:
     redis:
       host: "${REDIS_HOST:localhost}"
@@ -82,7 +81,7 @@ spring:
         default-requeue-rejected: false
         retry:
           enabled: true
-          max-attempts: 3
+          max-retries: 3
 
 server:
   port: "${PORT:8080}"

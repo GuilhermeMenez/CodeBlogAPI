@@ -114,7 +114,7 @@ public class PostService implements PostServiceInterface {
     })
     public String createPost(CreatePostCommand postCommand){
         Post savedPost = save(postCommand);
-        publishSearchIndex(SearchEntityType.POST, savedPost.getId(), SearchIndexAction.UPSERT, false);
+        publishSearchIndex(savedPost.getId(), SearchIndexAction.UPSERT);
         try {
             processImages(savedPost, postCommand.getImages(), postCommand.getAuthor());
         } catch (IOException e) {
@@ -162,15 +162,14 @@ public class PostService implements PostServiceInterface {
                     log.warn("[deletePostAsAdmin] Post not found. postId: {}", command.getPostId());
                     return new EntityNotFoundException("Post not found");
                 });
-        UUID ownerId = post.getUser() != null ? post.getUser().getId() : null;
         removePost(post);
-        log.warn("[deletePostAsAdmin] Post deleted by admin. postId: {}, ownerId: {}, adminId: {}", post.getId(), ownerId, command.getAdminId());
+        log.warn("[deletePostAsAdmin] Post deleted by admin. postId: {}, adminId: {}", post.getId(), command.getAdminId());
     }
 
     private void removePost(Post post) {
         List<String> imageIds = post.getImages() != null ? List.copyOf(post.getImages().keySet()) : List.of();
         postRepository.deleteById(post.getId());
-        publishSearchIndex(SearchEntityType.POST, post.getId(), SearchIndexAction.DELETE, false);
+        publishSearchIndex(post.getId(), SearchIndexAction.DELETE);
         imageIds.forEach(publicId -> eventPublisher.publishEvent(ImageDeletionEvent.of(publicId)));
     }
 
@@ -187,7 +186,7 @@ public class PostService implements PostServiceInterface {
         existingPost.setContent(putPostCommand.getContent());
         existingPost.setDate(LocalDate.now());
         postRepository.save(existingPost);
-        publishSearchIndex(SearchEntityType.POST, existingPost.getId(), SearchIndexAction.UPSERT, false);
+        publishSearchIndex(existingPost.getId(), SearchIndexAction.UPSERT);
         log.info("[updatePost] Post updated successfully. postId: {}", existingPost.getId());
         return PostMapper.toPostResponseDTO(existingPost);
     }
@@ -260,10 +259,10 @@ public class PostService implements PostServiceInterface {
         return post;
     }
 
-    private void publishSearchIndex(SearchEntityType type, UUID id, SearchIndexAction action, boolean reindexAuthorPosts) {
+    private void publishSearchIndex(UUID id, SearchIndexAction action) {
         eventPublisher.publishEvent(SearchIndexEvent.builder()
-                .entityType(type).entityId(id).action(action)
-                .reindexAuthorPosts(reindexAuthorPosts)
+                .entityType(SearchEntityType.POST).entityId(id).action(action)
+                .reindexAuthorPosts(false)
                 .occurredAt(LocalDateTime.now()).build());
     }
 
